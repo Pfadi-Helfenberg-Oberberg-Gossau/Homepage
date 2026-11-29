@@ -1,6 +1,7 @@
 ---
 import Base from "@/layouts/Base.astro";
 import PageHeader from "@/components/PageHeader.astro";
+import AktuelleInfos from "@/components/AktuelleInfos.astro";
 import client, { assetUrl } from "@/lib/directus";
 import { readItems } from "@directus/sdk";
 import { Image } from "astro:assets";
@@ -16,27 +17,52 @@ const stufen = await client.request(
   }),
 );
 
+// Directus answered but delivered nothing (e.g. broken permission):
+// fail the build so Cloudflare keeps the last good deployment online.
+if (stufen.length === 0) {
+  throw new Error("Directus returned no Stufen, aborting build");
+}
+
 const programme = await client.request(
   readItems("program", {
-    filter: { status: { _eq: "published" } },
-    fields: ["stufe", "Ort", "Startzeit", "Schlusszeit", "Mitnehmen", "Datum", "Enddatum"],
+    filter: { status: { _in: ["published", "draft"] } },
+    fields: ["status", "stufe", "Ort", "Startzeit", "Schlusszeit", "Mitnehmen", "Datum", "Enddatum"],
   }),
 );
 
-// Latest program per Stufe
+// Today's date in Swiss time as "YYYY-MM-DD". The build runs in UTC,
+// the date has to switch at midnight in Gossau.
+const heute = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Zurich" }).format(new Date());
+
+const dateOnly = (value: string) => value.slice(0, 10);
+
+// Next program per Stufe that is not over yet. A program stays visible
+// until the end of its last day, the daily build moves on to the next one.
 const programByStufe = Object.fromEntries(
   stufen.map((s) => [
     s.name,
     programme
       .filter((p) => p.stufe === s.name)
-      .sort((a, b) => new Date(b.Datum).getTime() - new Date(a.Datum).getTime())[0],
+      .filter((p) => dateOnly(p.Enddatum ?? p.Datum) >= heute)
+      .sort((a, b) => dateOnly(a.Datum).localeCompare(dateOnly(b.Datum)))[0],
   ]),
 );
 
+// draft = date planned, details follow. published = details confirmed.
+function hasDetails(p: { status: string }) {
+  return p.status === "published";
+}
+
 function formatDate(datum: string, enddatum?: string | null) {
-  const opts: Intl.DateTimeFormatOptions = { day: "numeric", month: "long", year: "numeric" };
+  const opts: Intl.DateTimeFormatOptions = {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "Europe/Zurich",
+  };
   const start = new Date(datum).toLocaleDateString("de-CH", opts);
-  if (enddatum) {
+  if (enddatum && dateOnly(enddatum) !== dateOnly(datum)) {
     const end = new Date(enddatum).toLocaleDateString("de-CH", opts);
     return `${start} bis ${end}`;
   }
@@ -47,6 +73,10 @@ function formatTime(time: string) {
   return time?.slice(0, 5); // "14:00:00" → "14:00"
 }
 
+function formatPunkt(time?: string, ort?: string) {
+  return [time && `${formatTime(time)} Uhr`, ort].filter(Boolean).join(", ");
+}
+
 function formatMitnehmen(value: string | string[]) {
   return Array.isArray(value) ? value.join(", ") : value;
 }
@@ -55,56 +85,68 @@ function formatMitnehmen(value: string | string[]) {
 <Base title="Pfadiaktivität">
   <PageHeader
     title="Pfadiaktivität"
-    subtitle="Das aktuelle Programm der einzelnen Stufen."
+    subtitle="Was als Nächstes ansteht und was ihr wissen müsst."
   />
 
-  <div class="programm-grid">
-    {stufen.map((stufe) => {
-      const prog = programByStufe[stufe.name];
-      const icon = assetUrl(stufe.bild_icon);
-      return (
-        <article class="programm">
-          {icon && <Image class="programm__icon" src={icon} alt="" inferSize />}
-          <h2 class="programm__title">{stufe.name}</h2>
+  <AktuelleInfos />
 
-          {prog ? (
-            <>
-              <p class="programm__date">{formatDate(prog.Datum, prog.Enddatum)}</p>
-              <dl class="programm__details">
-                {prog.Startzeit && (
-                  <div>
-                    <dt>Startpunkt</dt>
-                    <dd>{formatTime(prog.Startzeit)} Uhr, {prog.Ort}</dd>
-                  </div>
-                )}
-                {prog.Schlusszeit && (
-                  <div>
-                    <dt>Schlusspunkt</dt>
-                    <dd>{formatTime(prog.Schlusszeit)} Uhr, {prog.Ort}</dd>
-                  </div>
-                )}
-                {prog.Mitnehmen && (
-                  <div>
-                    <dt>Mitnehmen / Anziehen</dt>
-                    <dd>{formatMitnehmen(prog.Mitnehmen)}</dd>
-                  </div>
-                )}
-              </dl>
-            </>
-          ) : (
-            <p class="programm__empty">Kein aktuelles Programm vorhanden.</p>
-          )}
+  <section class="page-section">
+    <h2 class="page-section__title">Programm der Stufen</h2>
 
-          {stufe.email && (
-            <p class="programm__contact">
-              Abmelden und bei Fragen:<br />
-              <a href={`mailto:${stufe.email}`}>{stufe.email}</a>
-            </p>
-          )}
-        </article>
-      );
-    })}
-  </div>
+    <div class="programm-grid">
+      {stufen.map((stufe) => {
+        const prog = programByStufe[stufe.name];
+        const icon = assetUrl(stufe.bild_icon);
+        return (
+          <article class="programm">
+            {icon && <Image class="programm__icon" src={icon} alt="" inferSize />}
+            <h3 class="programm__title">{stufe.name}</h3>
+
+            {prog ? (
+              <>
+                <p class="programm__label">Nächste Aktivität</p>
+                <p class="programm__date">{formatDate(prog.Datum, prog.Enddatum)}</p>
+
+                {hasDetails(prog) ? (
+                  <dl class="programm__details">
+                    {(prog.Startzeit || prog.Ort) && (
+                      <div>
+                        <dt>Startpunkt</dt>
+                        <dd>{formatPunkt(prog.Startzeit, prog.Ort)}</dd>
+                      </div>
+                    )}
+                    {(prog.Schlusszeit || prog.Ort) && (
+                      <div>
+                        <dt>Schlusspunkt</dt>
+                        <dd>{formatPunkt(prog.Schlusszeit, prog.Ort)}</dd>
+                      </div>
+                    )}
+                    {prog.Mitnehmen && (
+                      <div>
+                        <dt>Mitnehmen / Anziehen</dt>
+                        <dd>{formatMitnehmen(prog.Mitnehmen)}</dd>
+                      </div>
+                    )}
+                  </dl>
+                ) : (
+                  <p class="programm__pending">Infos folgen</p>
+                )}
+              </>
+            ) : (
+              <p class="programm__empty">Die nächste Aktivität wird bald bekanntgegeben.</p>
+            )}
+
+            {stufe.email && (
+              <p class="programm__contact">
+                Abmelden und bei Fragen:<br />
+                <a href={`mailto:${stufe.email}`}>{stufe.email}</a>
+              </p>
+            )}
+          </article>
+        );
+      })}
+    </div>
+  </section>
 </Base>
 
 <style>
@@ -137,6 +179,15 @@ function formatMitnehmen(value: string | string[]) {
     margin: 0 0 var(--spacing-xs);
   }
 
+  .programm__label {
+    font-size: var(--font-size-sm);
+    color: var(--color-text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    text-align: center;
+    margin: 0;
+  }
+
   .programm__date {
     font-weight: 700;
     text-align: center;
@@ -159,6 +210,13 @@ function formatMitnehmen(value: string | string[]) {
 
   .programm__details dd {
     margin: 0;
+  }
+
+  .programm__pending {
+    color: var(--color-accent);
+    font-style: italic;
+    text-align: center;
+    margin: 0 auto var(--spacing-md);
   }
 
   .programm__empty {

@@ -2,14 +2,13 @@
 import Base from "@/layouts/Base.astro";
 import PageHero from "@/components/PageHero.astro";
 import PersonCard from "@/components/PersonCard.astro";
-import TeamOverview from "@/components/TeamOverview.astro";
 import client, { assetUrl } from "@/lib/directus";
 import { readItems } from "@directus/sdk";
 
 export async function getStaticPaths() {
   const stufen = await client.request(
     readItems("stufen", {
-      filter: { status: { _eq: "published" } },
+      filter: { status: { _eq: "published" }, name: { _neq: "Abteilungsleitung" } },
       fields: [
         "id",
         "name",
@@ -31,9 +30,6 @@ export async function getStaticPaths() {
 
 const { stufe } = Astro.props;
 
-// "Abteilungsleitung" is a Stufe entry in Directus, but its page shows the
-// whole team (Abteilungsleitung, all Stufenleitungen, other groups).
-const isAbteilungsleitung = stufe.name.toLowerCase() === "abteilungsleitung";
 
 const stufenleitung = await client.request(
   readItems("stufenleitung", {
@@ -79,8 +75,6 @@ const leitpersonen = await client.request(
   ) : stufe.description && (
     <p class="stufe-intro stufe-intro--lead">{stufe.description}</p>
   )}
-
-  {isAbteilungsleitung && <TeamOverview />}
 
   {stufenleitung.length > 0 && (
     <section class="page-section">

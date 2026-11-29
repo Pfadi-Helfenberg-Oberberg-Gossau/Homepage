@@ -1,0 +1,67 @@
+---
+// Current announcements, shown above the Stufen programs on the
+// Aktivitäten page. Entries disappear after "gueltig_bis", but only with
+// the next build, since the site is static.
+import client from '@/lib/directus';
+import { readItems } from '@directus/sdk';
+
+type Information = { id: number; titel: string; inhalt: string | null };
+
+const infos = (await client.request(readItems('informationen', {
+  filter: {
+    status: { _eq: 'published' },
+    _or: [
+      { gueltig_bis: { _null: true } },
+      { gueltig_bis: { _gte: '$NOW' } },
+    ],
+  },
+  fields: ['id', 'titel', 'inhalt'],
+  sort: ['sort'],
+}))) as Information[];
+---
+
+{infos.length > 0 && (
+  <section class="page-section">
+    <h2 class="page-section__title">Aktuelle Informationen</h2>
+    <div class="aktuelles__list">
+      {infos.map((info) => (
+        <article class="aktuelles__item">
+          <h3 class="aktuelles__title">{info.titel}</h3>
+          {info.inhalt && <div class="prose aktuelles__text" set:html={info.inhalt} />}
+        </article>
+      ))}
+    </div>
+  </section>
+)}
+
+<style>
+  .aktuelles__list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-sm);
+  }
+
+  .aktuelles__item {
+    background: var(--color-border-light);
+    border-left: 4px solid var(--color-accent);
+    border-radius: var(--border-radius);
+    padding: var(--spacing-sm) var(--spacing-md);
+  }
+
+  .aktuelles__title {
+    font-size: var(--font-size-lg);
+    margin: 0 0 var(--spacing-xs);
+  }
+
+  .aktuelles__text {
+    max-width: none;
+  }
+
+  .aktuelles__text :global(p) {
+    margin: 0;
+  }
+
+  .aktuelles__text :global(p + p) {
+    margin-top: var(--spacing-xs);
+  }
+</style>

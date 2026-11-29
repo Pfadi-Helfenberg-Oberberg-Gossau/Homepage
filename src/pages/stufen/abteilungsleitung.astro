@@ -1,0 +1,31 @@
+---
+import Base from '@/layouts/Base.astro';
+import PageHero from '@/components/PageHero.astro';
+import TeamOverview from '@/components/TeamOverview.astro';
+import client, { assetUrl } from '@/lib/directus';
+import { readSingleton } from '@directus/sdk';
+
+type Abteilung = { titel: string; bild_hero: string | null; intro: string | null };
+
+const seite = (await client.request(readSingleton('abteilung', {
+  fields: ['titel', 'bild_hero', 'intro'],
+}))) as Abteilung;
+---
+
+<Base title={seite.titel}>
+  <PageHero
+    slot="hero"
+    title={seite.titel}
+    image={assetUrl(seite.bild_hero)}
+  />
+
+  {seite.intro && <div class="prose page-intro" set:html={seite.intro} />}
+
+  <TeamOverview showDescriptions />
+</Base>
+
+<style>
+  .page-intro {
+    margin-bottom: var(--spacing-lg);
+  }
+</style>
