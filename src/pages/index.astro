@@ -1,21 +1,13 @@
 ---
 import Base from "@/layouts/Base.astro";
-import Card from "@/components/Card.astro";
+import StufenCards from "@/components/StufenCards.astro";
 import client, { assetUrl } from "@/lib/directus";
-import { readItems, readSingleton } from "@directus/sdk";
+import { readSingleton } from "@directus/sdk";
 import { Image } from "astro:assets";
 
 const startseite = await client.request(
   readSingleton("Startseite", {
     fields: ["hero", "untertitel", "hero_context"],
-  }),
-);
-
-const stufen = await client.request(
-  readItems("stufen", {
-    filter: { status: { _eq: "published" } },
-    fields: ["name", "age_range", "description", "leitsatz", "bild_card"],
-    sort: ["sort"],
   }),
 );
 
@@ -37,18 +29,7 @@ const heroUrl = assetUrl(startseite.hero);
 
   <section class="page-section">
     <h2 class="page-section__title">Unsere Stufen</h2>
-    <div class="card-grid">
-      {stufen.map((stufe) => (
-        <Card
-          href={`/stufen/${stufe.name.toLowerCase()}`}
-          title={stufe.name}
-          image={assetUrl(stufe.bild_card)}
-          eyebrow={stufe.age_range}
-          description={stufe.description}
-          quote={stufe.leitsatz}
-        />
-      ))}
-    </div>
+    <StufenCards />
   </section>
 </Base>
 

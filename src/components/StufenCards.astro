@@ -1,0 +1,43 @@
+---
+// Card grid of all Stufen, used on the start page and on /stufen.
+//
+// The Abteilungsleitung is not a Stufe and is therefore not in the
+// "stufen" collection. It still gets a card here, because visitors look
+// for it next to the Stufen. Its card data lives in the "abteilung"
+// singleton, the page itself is src/pages/stufen/abteilungsleitung.astro.
+import Card from '@/components/Card.astro';
+import client, { assetUrl } from '@/lib/directus';
+import { readItems, readSingleton } from '@directus/sdk';
+
+type Abteilung = { titel: string; kurzbeschreibung: string | null; bild_card: string | null };
+
+const stufen = await client.request(readItems('stufen', {
+  filter: { status: { _eq: 'published' } },
+  fields: ['name', 'age_range', 'description', 'leitsatz', 'bild_card'],
+  sort: ['sort'],
+}));
+
+const abteilung = (await client.request(readSingleton('abteilung', {
+  fields: ['titel', 'kurzbeschreibung', 'bild_card'],
+}))) as Abteilung;
+---
+
+<div class="card-grid">
+  {stufen.map((stufe) => (
+    <Card
+      href={`/stufen/${stufe.name.toLowerCase()}`}
+      title={stufe.name}
+      image={assetUrl(stufe.bild_card)}
+      eyebrow={stufe.age_range}
+      description={stufe.description}
+      quote={stufe.leitsatz}
+    />
+  ))}
+
+  <Card
+    href="/stufen/abteilungsleitung"
+    title={abteilung.titel}
+    image={assetUrl(abteilung.bild_card)}
+    description={abteilung.kurzbeschreibung ?? undefined}
+  />
+</div>
