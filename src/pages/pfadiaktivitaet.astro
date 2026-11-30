@@ -26,13 +26,25 @@ if (stufen.length === 0) {
 const programme = await client.request(
   readItems("program", {
     filter: { status: { _in: ["published", "draft"] } },
-    fields: ["status", "stufe", "Ort", "Startzeit", "Schlusszeit", "Mitnehmen", "Datum", "Enddatum"],
+    fields: [
+      "status",
+      "stufe",
+      "Titel",
+      "Ort",
+      "Startzeit",
+      "Schlusszeit",
+      "Mitnehmen",
+      "Datum",
+      "Enddatum",
+    ],
   }),
 );
 
 // Today's date in Swiss time as "YYYY-MM-DD". The build runs in UTC,
 // the date has to switch at midnight in Gossau.
-const heute = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Zurich" }).format(new Date());
+const heute = new Intl.DateTimeFormat("sv-SE", {
+  timeZone: "Europe/Zurich",
+}).format(new Date());
 
 const dateOnly = (value: string) => value.slice(0, 10);
 
@@ -54,19 +66,18 @@ function hasDetails(p: { status: string }) {
 }
 
 function formatDate(datum: string, enddatum?: string | null) {
-  const opts: Intl.DateTimeFormatOptions = {
+  const fmt = new Intl.DateTimeFormat("de-CH", {
     weekday: "long",
     day: "numeric",
     month: "long",
     year: "numeric",
     timeZone: "Europe/Zurich",
-  };
-  const start = new Date(datum).toLocaleDateString("de-CH", opts);
+  });
+  const start = new Date(datum);
   if (enddatum && dateOnly(enddatum) !== dateOnly(datum)) {
-    const end = new Date(enddatum).toLocaleDateString("de-CH", opts);
-    return `${start} bis ${end}`;
+    return fmt.formatRange(start, new Date(enddatum));
   }
-  return start;
+  return fmt.format(start);
 }
 
 function formatTime(time: string) {
@@ -99,13 +110,18 @@ function formatMitnehmen(value: string | string[]) {
         const icon = assetUrl(stufe.bild_icon);
         return (
           <article class="programm">
-            {icon && <Image class="programm__icon" src={icon} alt="" inferSize />}
+            {icon && (
+              <Image class="programm__icon" src={icon} alt="" inferSize />
+            )}
             <h3 class="programm__title">{stufe.name}</h3>
 
             {prog ? (
               <>
                 <p class="programm__label">Nächste Aktivität</p>
-                <p class="programm__date">{formatDate(prog.Datum, prog.Enddatum)}</p>
+                {prog.Titel && <p class="programm__name">{prog.Titel}</p>}
+                <p class="programm__date">
+                  {formatDate(prog.Datum, prog.Enddatum)}
+                </p>
 
                 {hasDetails(prog) ? (
                   <dl class="programm__details">
@@ -133,12 +149,15 @@ function formatMitnehmen(value: string | string[]) {
                 )}
               </>
             ) : (
-              <p class="programm__empty">Die nächste Aktivität wird bald bekanntgegeben.</p>
+              <p class="programm__empty">
+                Die nächste Aktivität wird bald bekanntgegeben.
+              </p>
             )}
 
             {stufe.email && (
               <p class="programm__contact">
-                Abmelden und bei Fragen:<br />
+                Abmelden und bei Fragen:
+                <br />
                 <a href={`mailto:${stufe.email}`}>{stufe.email}</a>
               </p>
             )}
@@ -177,6 +196,15 @@ function formatMitnehmen(value: string | string[]) {
     font-size: var(--font-size-2xl);
     text-align: center;
     margin: 0 0 var(--spacing-xs);
+  }
+
+  .programm__name {
+    font-size: var(--font-size-xl);
+    font-weight: 700;
+    color: var(--color-link);
+    text-align: center;
+    line-height: 1.3;
+    margin: var(--spacing-xs) 0;
   }
 
   .programm__label {
