@@ -33,8 +33,10 @@ const programme = await client.request(
       "Ort",
       "Startzeit",
       "Schlusszeit",
+      "Schlussort",
       "Mitnehmen",
       "Datum",
+      "Zusatzinfos",
       "Enddatum",
     ],
   }),
@@ -131,16 +133,30 @@ function formatMitnehmen(value: string | string[]) {
                         <dd>{formatPunkt(prog.Startzeit, prog.Ort)}</dd>
                       </div>
                     )}
-                    {(prog.Schlusszeit || prog.Ort) && (
+                    {(prog.Schlusszeit || prog.Schlussort || prog.Ort) && (
                       <div>
                         <dt>Schlusspunkt</dt>
-                        <dd>{formatPunkt(prog.Schlusszeit, prog.Ort)}</dd>
+                        <dd>
+                          {formatPunkt(
+                            prog.Schlusszeit,
+                            prog.Schlussort || prog.Ort,
+                          )}
+                        </dd>
                       </div>
                     )}
                     {prog.Mitnehmen && (
                       <div>
                         <dt>Mitnehmen / Anziehen</dt>
                         <dd>{formatMitnehmen(prog.Mitnehmen)}</dd>
+                      </div>
+                    )}
+                    {prog.Zusatzinfos && (
+                      <div class="programm__extra">
+                        <p class="programm__extra-label">Zusatzinfos</p>
+                        <div
+                          class="prose programm__extra-text"
+                          set:html={prog.Zusatzinfos}
+                        />
                       </div>
                     )}
                   </dl>
@@ -260,5 +276,35 @@ function formatMitnehmen(value: string | string[]) {
     padding-top: var(--spacing-sm);
     border-top: 1px solid var(--color-border);
     font-size: var(--font-size-sm);
+  }
+  .programm__extra {
+    margin: 0 0 var(--spacing-md);
+  }
+
+  .programm__extra-label {
+    font-size: var(--font-size-sm);
+    color: var(--color-text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin: 0;
+  }
+
+  .programm__extra-text {
+    max-width: none;
+  }
+
+  .programm__extra-text :global(p) {
+    margin: 0;
+  }
+
+  .programm__extra-text :global(p + p),
+  .programm__extra-text :global(ul),
+  .programm__extra-text :global(ol) {
+    margin-top: var(--spacing-xs);
+  }
+
+  .programm__extra-text :global(ul),
+  .programm__extra-text :global(ol) {
+    padding-left: 1.25rem;
   }
 </style>
