@@ -4,6 +4,7 @@ import PageHero from "@/components/PageHero.astro";
 import Card from "@/components/Card.astro";
 import BuchungsForm from "@/components/BuchungsForm.astro";
 import { assetUrl, readSingletonSafe } from "@/lib/directus";
+import PfadiheimKalender from "@/components/PfadiheimKalender.astro";
 
 // ASSUMPTION: singleton collection "Pfadiheim" with these fields.
 const pfadiheim = await readSingletonSafe<{
@@ -61,11 +62,31 @@ const factGroups = [
 ];
 
 const subpages = [
-  { title: "Bilder", description: "Grundriss und Impressionen vom Pfadiheim.", href: "/pfadiheim/bilder" },
-  { title: "Dokumente", description: "Heimbeschreibung und Bedienungsanleitungen zum Download.", href: "/pfadiheim/dokumente" },
-  { title: "Preise", description: "Mietpreise und Nebenkosten im Überblick.", href: "/pfadiheim/preise" },
-  { title: "AGB", description: "Allgemeine Geschäftsbedingungen für die Vermietung.", href: "/pfadiheim/agb" },
-  { title: "Stiftung Heim", description: "Trägerschaft und Hintergrund des Pfadiheims.", href: "/pfadiheim/stiftung-heim" },
+  {
+    title: "Bilder",
+    description: "Grundriss und Impressionen vom Pfadiheim.",
+    href: "/pfadiheim/bilder",
+  },
+  {
+    title: "Dokumente",
+    description: "Heimbeschreibung und Bedienungsanleitungen zum Download.",
+    href: "/pfadiheim/dokumente",
+  },
+  {
+    title: "Preise",
+    description: "Mietpreise und Nebenkosten im Überblick.",
+    href: "/pfadiheim/preise",
+  },
+  {
+    title: "AGB",
+    description: "Allgemeine Geschäftsbedingungen für die Vermietung.",
+    href: "/pfadiheim/agb",
+  },
+  {
+    title: "Stiftung Heim",
+    description: "Trägerschaft und Hintergrund des Pfadiheims.",
+    href: "/pfadiheim/stiftung-heim",
+  },
 ];
 ---
 
@@ -77,16 +98,24 @@ const subpages = [
       <div class="prose" set:html={pfadiheim.intro_text} />
     ) : (
       <p>
-        Unser Pfadiheim steht im Kanton St.Gallen, angrenzend an die Stadt Gossau, direkt neben einem grossen Wald.
+        Unser Pfadiheim steht im Kanton St.Gallen, angrenzend an die Stadt
+        Gossau, direkt neben einem grossen Wald.
       </p>
     )}
-    {pfadiheim?.address && <p class="pfadiheim-intro__address">{pfadiheim.address}</p>}
+    {pfadiheim?.address && (
+      <p class="pfadiheim-intro__address">{pfadiheim.address}</p>
+    )}
   </div>
 
   <div class="pfadiheim-facts">
     {factGroups.map((group) => (
-      <section class="pfadiheim-facts__group" aria-labelledby={`facts-${group.id}`}>
-        <h2 class="pfadiheim-facts__title" id={`facts-${group.id}`}>{group.title}</h2>
+      <section
+        class="pfadiheim-facts__group"
+        aria-labelledby={`facts-${group.id}`}
+      >
+        <h2 class="pfadiheim-facts__title" id={`facts-${group.id}`}>
+          {group.title}
+        </h2>
         <dl class="pfadiheim-facts__list">
           {group.facts.map((fact) => (
             <div class="pfadiheim-fact">
@@ -101,15 +130,7 @@ const subpages = [
 
   <section class="page-section">
     <h2 class="page-section__title">Kalender Pfadiheim</h2>
-    <div class="pfadiheim-kalender">
-      <iframe
-        src="https://calendar.google.com/calendar/b/1/embed?height=600&wkst=2&bgcolor=%23ffffff&ctz=Europe%2FZurich&src=NWRuZzBxYzRhZmMwZXJta2Z0amtqa2pidG9AZ3JvdXAuY2FsZW5kYXIuZ29vZ2xlLmNvbQ&src=czAwZ3E5NTl2YWhmdWRmZjdzaWJubHZtdGNAZ3JvdXAuY2FsZW5kYXIuZ29vZ2xlLmNvbQ&src=ZWJ0bGNrOWU2cWM2OHFibGl0b2Y2OTQyZW9AZ3JvdXAuY2FsZW5kYXIuZ29vZ2xlLmNvbQ&color=%233F51B5&color=%230B8043&color=%23F6BF26&showTz=0&showCalendars=0&showTabs=0&showPrint=0&showDate=1&showTitle=0&showNav=1"
-        width="100%"
-        height="600"
-        loading="lazy"
-        title="Kalender Pfadiheim"
-      ></iframe>
-    </div>
+    <PfadiheimKalender />
   </section>
 
   <section class="page-section">
@@ -121,7 +142,11 @@ const subpages = [
     <h2 class="page-section__title">Weitere Informationen</h2>
     <div class="card-grid card-grid--compact">
       {subpages.map((page) => (
-        <Card href={page.href} title={page.title} description={page.description} />
+        <Card
+          href={page.href}
+          title={page.title}
+          description={page.description}
+        />
       ))}
     </div>
   </section>

@@ -1,0 +1,39 @@
+---
+interface Props {
+  height?: number;
+}
+const { height = 600 } = Astro.props;
+---
+
+<div class="pfadiheim-kalender" data-pfadiheim-kalender data-height={height}></div>
+
+<script>
+  import { Calendar } from 'fullcalendar';
+  import type { PluginInput } from 'fullcalendar';
+  import dayGridPlugin from 'fullcalendar/daygrid';
+  import classicThemePlugin from 'fullcalendar/themes/classic';
+  import iCalendarPluginRaw from '@fullcalendar/icalendar';
+  import deLocale from 'fullcalendar/locales/de';
+
+  import 'fullcalendar/skeleton.css';
+  import 'fullcalendar/themes/classic/theme.css';
+  import 'fullcalendar/themes/classic/palette.css';
+
+  const iCalendarPlugin = iCalendarPluginRaw as unknown as PluginInput;
+
+  document.querySelectorAll<HTMLElement>('[data-pfadiheim-kalender]').forEach((el) => {
+    new Calendar(el, {
+      plugins: [dayGridPlugin, iCalendarPlugin, classicThemePlugin],
+      locale: deLocale,
+      firstDay: 1,
+      initialView: 'dayGridMonth',
+      height: Number(el.dataset.height),
+      headerToolbar: { start: 'prev,next today', center: 'title', end: '' },
+      eventSources: [
+        { url: '/api/calendar/blau', format: 'ics', color: '#3F51B5' },
+        { url: '/api/calendar/gruen', format: 'ics', color: '#0B8043' },
+        { url: '/api/calendar/gelb', format: 'ics', color: '#F6BF26', contrastColor: '#1a1a1a' },
+      ],
+    }).render();
+  });
+</script>

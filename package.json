@@ -14,16 +14,22 @@
   "dependencies": {
     "@directus/sdk": "^21.3.0",
     "@fontsource-variable/inter": "^5.3.0",
+    "@fullcalendar/core": "^7.1.5",
+    "@fullcalendar/daygrid": "^6.1.22",
+    "@fullcalendar/icalendar": "^7.1.5",
     "@iconify-json/mdi": "^1.2.3",
-    "@lucide/astro": "^1.45.0",
+    "@lucide/astro": "^1.87.0",
     "astro": "^6.4.8",
     "astro-icon": "^1.2.0",
-    "resend": "^6.28.0",
-    "sharp": "^0.35.4"
+    "fullcalendar": "^7.1.5",
+    "ical.js": "^2.2.1",
+    "resend": "^6.41.0",
+    "sharp": "^0.35.6",
+    "temporal-polyfill": "^1.0.9"
   },
   "devDependencies": {
-    "@astrojs/ts-plugin": "^1.10.11",
+    "@astrojs/ts-plugin": "^1.11.0",
     "typescript": "^7.0.2",
-    "vite": "^7.3.6"
+    "vite": "^7.3.8"
   }
 }
