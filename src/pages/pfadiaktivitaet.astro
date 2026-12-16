@@ -2,15 +2,22 @@
 import Base from "@/layouts/Base.astro";
 import PageHeader from "@/components/PageHeader.astro";
 import AktuelleInfos from "@/components/AktuelleInfos.astro";
+import KalenderAbo from "@/components/KalenderAbo.astro";
 import client, { assetUrl } from "@/lib/directus";
 import { readItems } from "@directus/sdk";
 import { Image } from "astro:assets";
+import {
+  AKTIVITAETS_STUFEN,
+  fetchProgramme,
+  gehoertZuStufe,
+  stufeSlug,
+} from "@/lib/aktivitaeten";
 
 const stufen = await client.request(
   readItems("stufen", {
     filter: {
       status: { _eq: "published" },
-      name: { _in: ["Biberstufe", "Wolfsstufe", "Pfadistufe"] },
+      name: { _in: AKTIVITAETS_STUFEN },
     },
     fields: ["name", "email", "bild_icon"],
     sort: ["sort"],
@@ -23,24 +30,8 @@ if (stufen.length === 0) {
   throw new Error("Directus returned no Stufen, aborting build");
 }
 
-const programme = await client.request(
-  readItems("program", {
-    filter: { status: { _in: ["published", "draft"] } },
-    fields: [
-      "status",
-      "stufe",
-      "Titel",
-      "Ort",
-      "Startzeit",
-      "Schlusszeit",
-      "Schlussort",
-      "Mitnehmen",
-      "Datum",
-      "Zusatzinfos",
-      "Enddatum",
-    ],
-  }),
-);
+// Same data as the calendar feeds, so page and feeds never disagree
+const programme = await fetchProgramme();
 
 // Today's date in Swiss time as "YYYY-MM-DD". The build runs in UTC,
 // the date has to switch at midnight in Gossau.
@@ -52,11 +43,12 @@ const dateOnly = (value: string) => value.slice(0, 10);
 
 // Next program per Stufe that is not over yet. A program stays visible
 // until the end of its last day, the daily build moves on to the next one.
+// Entries assigned to several Stufen show up in each of their cards.
 const programByStufe = Object.fromEntries(
   stufen.map((s) => [
     s.name,
     programme
-      .filter((p) => p.stufe === s.name)
+      .filter((p) => gehoertZuStufe(p, s.name))
       .filter((p) => dateOnly(p.Enddatum ?? p.Datum) >= heute)
       .sort((a, b) => dateOnly(a.Datum).localeCompare(dateOnly(b.Datum)))[0],
   ]),
@@ -83,10 +75,10 @@ function formatDate(datum: string, enddatum?: string | null) {
 }
 
 function formatTime(time: string) {
-  return time?.slice(0, 5); // "14:00:00" → "14:00"
+  return time.slice(0, 5); // "14:00:00" → "14:00"
 }
 
-function formatPunkt(time?: string, ort?: string) {
+function formatPunkt(time?: string | null, ort?: string | null) {
   return [time && `${formatTime(time)} Uhr`, ort].filter(Boolean).join(", ");
 }
 
@@ -150,18 +142,21 @@ function formatMitnehmen(value: string | string[]) {
                         <dd>{formatMitnehmen(prog.Mitnehmen)}</dd>
                       </div>
                     )}
-                    {prog.Zusatzinfos && (
-                      <div class="programm__extra">
-                        <p class="programm__extra-label">Zusatzinfos</p>
-                        <div
-                          class="prose programm__extra-text"
-                          set:html={prog.Zusatzinfos}
-                        />
-                      </div>
-                    )}
                   </dl>
                 ) : (
                   <p class="programm__pending">Infos folgen</p>
+                )}
+
+                {/* Shown for planned and confirmed programs alike,
+                    e.g. a registration deadline before details are known */}
+                {prog.Zusatzinfos && (
+                  <div class="programm__extra">
+                    <p class="programm__extra-label">Zusatzinfos</p>
+                    <div
+                      class="prose programm__extra-text"
+                      set:html={prog.Zusatzinfos}
+                    />
+                  </div>
                 )}
               </>
             ) : (
@@ -170,13 +165,16 @@ function formatMitnehmen(value: string | string[]) {
               </p>
             )}
 
-            {stufe.email && (
-              <p class="programm__contact">
-                Abmelden und bei Fragen:
-                <br />
-                <a href={`mailto:${stufe.email}`}>{stufe.email}</a>
-              </p>
-            )}
+            <div class="programm__footer">
+              {stufe.email && (
+                <p class="programm__contact">
+                  Abmelden und bei Fragen:
+                  <br />
+                  <a href={`mailto:${stufe.email}`}>{stufe.email}</a>
+                </p>
+              )}
+              <KalenderAbo feed={stufeSlug(stufe.name)} label="Termine abonnieren" />
+            </div>
           </article>
         );
       })}
@@ -270,13 +268,6 @@ function formatMitnehmen(value: string | string[]) {
     margin: 0 auto var(--spacing-md);
   }
 
-  /* Pinned to the bottom so the contact lines up across the cards */
-  .programm__contact {
-    margin-top: auto;
-    padding-top: var(--spacing-sm);
-    border-top: 1px solid var(--color-border);
-    font-size: var(--font-size-sm);
-  }
   .programm__extra {
     margin: 0 0 var(--spacing-md);
   }
@@ -306,5 +297,20 @@ function formatMitnehmen(value: string | string[]) {
   .programm__extra-text :global(ul),
   .programm__extra-text :global(ol) {
     padding-left: 1.25rem;
+  }
+
+  /* Pinned to the bottom so contact and calendar line up across the cards */
+  .programm__footer {
+    margin-top: auto;
+    padding-top: var(--spacing-sm);
+    border-top: 1px solid var(--color-border);
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-xs);
+  }
+
+  .programm__contact {
+    font-size: var(--font-size-sm);
+    margin: 0;
   }
 </style>

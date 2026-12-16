@@ -1,0 +1,43 @@
+---
+// Subscribe links for a calendar feed.
+// webcal:// opens the default calendar app (Apple, Outlook, Thunderbird),
+// Google Calendar needs its own link because Android ignores webcal://.
+import { DEFAULT_SITE } from "@/lib/aktivitaeten";
+
+interface Props {
+  /** Feed file name without extension, e.g. "biberstufe" or "alle" */
+  feed: string;
+  label?: string;
+}
+
+const { feed, label = "Kalender abonnieren" } = Astro.props;
+
+const base = (Astro.site?.toString() ?? DEFAULT_SITE).replace(/\/$/, "");
+const httpsUrl = `${base}/kalender/${feed}.ics`;
+const webcalUrl = httpsUrl.replace(/^https?:/, "webcal:");
+const googleUrl = `https://calendar.google.com/calendar/render?cid=${encodeURIComponent(webcalUrl)}`;
+---
+
+<p class="kalender-abo">
+  <span class="kalender-abo__label">{label}:</span>
+  <a href={webcalUrl}>Kalender-App</a>
+  <span aria-hidden="true">·</span>
+  <a href={googleUrl} target="_blank" rel="noopener">Google Kalender</a>
+  <span aria-hidden="true">·</span>
+  <a href={httpsUrl} download>ICS-Datei</a>
+</p>
+
+<style>
+  .kalender-abo {
+    font-size: var(--font-size-sm);
+    margin: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    align-items: baseline;
+  }
+
+  .kalender-abo__label {
+    color: var(--color-text-muted);
+  }
+</style>
