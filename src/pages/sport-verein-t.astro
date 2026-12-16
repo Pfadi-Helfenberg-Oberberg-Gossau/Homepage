@@ -1,0 +1,117 @@
+---
+import Base from '@/layouts/Base.astro';
+import PageHeader from '@/components/PageHeader.astro';
+import DownloadList from '@/components/DownloadList.astro';
+import client, { assetUrl } from '@/lib/directus';
+import { readSingleton, readItems } from '@directus/sdk';
+import { Image } from 'astro:assets';
+
+type Link = {
+  id: number;
+  titel: string;
+  beschreibung: string | null;
+  // Same file fields as on the Downloads page, so downloadUrl() and the meta badges work
+  datei: { id: string; filename_download: string; type: string | null; filesize: number | null } | null;
+  url: string | null;
+};
+
+let text: string | null = null;
+let logo: { img: string | null; url: string | null } = { img: null, url: null };
+let links: Link[] = [];
+
+try {
+  const [sportVereint, settings, linkItems] = await Promise.all([
+    client.request(readSingleton('sport_vereint', { fields: ['text'] })),
+    client.request(readSingleton('Einstellungen', {
+      fields: ['logo_sportvereint', 'logo_sportvereint_url'],
+    })),
+    client.request(readItems('sport_vereint_links', {
+      fields: [
+        'id', 'titel', 'beschreibung', 'url',
+        { datei: ['id', 'filename_download', 'type', 'filesize'] },
+      ],
+      filter: { status: { _eq: 'published' } },
+      sort: ['sort'],
+    })),
+  ]);
+  text = sportVereint.text;
+  logo = { img: settings.logo_sportvereint, url: settings.logo_sportvereint_url };
+  links = linkItems as Link[];
+} catch (error) {
+  console.error('Sport verein-t: Daten konnten nicht geladen werden', error);
+}
+
+const logoUrl = assetUrl(logo.img);
+
+const categories = [
+  {
+    name: 'Dokumente',
+    files: links.filter((l) => l.datei).map((l) => ({ name: l.titel, file: l.datei })),
+  },
+  {
+    name: 'Weiterführende Links',
+    files: links.filter((l) => !l.datei && l.url).map((l) => ({ name: l.titel, url: l.url })),
+  },
+];
+---
+
+<Base title="Sport verein-t">
+  <PageHeader title="Sport verein-t" />
+
+  {(text || logoUrl) && (
+    <section class="label">
+      {text && <div class="label__text prose" set:html={text} />}
+      {logoUrl && (
+        <div class="label__logo">
+          {logo.url ? (
+            <a href={logo.url} target="_blank" rel="noopener noreferrer">
+              <Image src={logoUrl} alt="Qualitätslabel Sport verein-t" inferSize loading="lazy" />
+            </a>
+          ) : (
+            <Image src={logoUrl} alt="Qualitätslabel Sport verein-t" inferSize loading="lazy" />
+          )}
+        </div>
+      )}
+    </section>
+  )}
+
+  <DownloadList categories={categories} />
+</Base>
+
+<style>
+  .label {
+    display: grid;
+    grid-template-columns: 2fr 1fr;
+    gap: var(--spacing-md);
+    align-items: start;
+    margin-bottom: var(--spacing-md);
+  }
+
+  .label__logo {
+    position: sticky;
+    top: var(--spacing-md);
+  }
+
+  .label__logo img {
+    width: 100%;
+    max-width: 20rem;
+    height: auto;
+    margin-inline: auto;
+    display: block;
+  }
+
+  @media (max-width: 640px) {
+    .label {
+      grid-template-columns: 1fr;
+    }
+
+    .label__logo {
+      position: static;
+      order: -1;
+    }
+
+    .label__logo img {
+      max-width: 14rem;
+    }
+  }
+</style>

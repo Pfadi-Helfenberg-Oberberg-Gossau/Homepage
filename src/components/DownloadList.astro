@@ -1,9 +1,22 @@
 ---
-import { File, Download } from '@lucide/astro';
+import { File, Download, Link, ExternalLink } from '@lucide/astro';
 import { downloadUrl, type DownloadCategory } from '@/lib/downloads';
 
+type DownloadFile = DownloadCategory['files'][number]['file'];
+
+interface ListItem {
+  name: string;
+  file?: DownloadFile | null;
+  url?: string | null;
+}
+
+interface ListCategory {
+  name: string;
+  files: ListItem[];
+}
+
 interface Props {
-  categories: DownloadCategory[];
+  categories: ListCategory[];
 }
 
 const { categories } = Astro.props;
@@ -21,14 +34,23 @@ function formatFilesize(bytes?: number | null): string {
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
+
+function hostname(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '');
+  } catch {
+    return '';
+  }
+}
 ---
 
-{categories.map((category) => (
+{categories.filter((c) => c.files.length > 0).map((category) => (
   <section class="page-section">
     <h2 class="page-section__title">{category.name}</h2>
     <ul class="download-list">
       {category.files.map((f) => (
-          <li>
+        <li>
+          {f.file ? (
             <a class="download-card" href={downloadUrl(f.file)} download>
               <span class="download-card__icon"><File size={24} /></span>
               <span class="download-card__info">
@@ -42,8 +64,23 @@ function formatFilesize(bytes?: number | null): string {
               </span>
               <span class="download-card__action"><Download size={18} /></span>
             </a>
-          </li>
-        ))}
+          ) : f.url ? (
+            <a class="download-card" href={f.url} target="_blank" rel="noopener noreferrer">
+              <span class="download-card__icon"><Link size={24} /></span>
+              <span class="download-card__info">
+                <span class="download-card__name">{f.name}</span>
+                <span class="download-card__meta">
+                  <span class="download-card__type">LINK</span>
+                  {hostname(f.url) && (
+                    <span class="download-card__size">{hostname(f.url)}</span>
+                  )}
+                </span>
+              </span>
+              <span class="download-card__action"><ExternalLink size={18} /></span>
+            </a>
+          ) : null}
+        </li>
+      ))}
     </ul>
   </section>
 ))}
