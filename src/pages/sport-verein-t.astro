@@ -1,77 +1,127 @@
 ---
-import Base from '@/layouts/Base.astro';
-import PageHeader from '@/components/PageHeader.astro';
-import DownloadList from '@/components/DownloadList.astro';
-import client, { assetUrl } from '@/lib/directus';
-import { readSingleton, readItems } from '@directus/sdk';
-import { Image } from 'astro:assets';
-
-type Link = {
-  id: number;
-  titel: string;
-  beschreibung: string | null;
-  // Same file fields as on the Downloads page, so downloadUrl() and the meta badges work
-  datei: { id: string; filename_download: string; type: string | null; filesize: number | null } | null;
-  url: string | null;
-};
+import Base from "@/layouts/Base.astro";
+import PageHeader from "@/components/PageHeader.astro";
+import PageHero from "@/components/PageHero.astro";
+import DownloadList from "@/components/DownloadList.astro";
+import PersonCard from "@/components/PersonCard.astro";
+import client, { assetUrl } from "@/lib/directus";
+import { getSportVereintLinks } from "@/lib/downloads";
+import { readSingleton } from "@directus/sdk";
+import { Image } from "astro:assets";
 
 let text: string | null = null;
+let heroBild: string | null = null;
 let logo: { img: string | null; url: string | null } = { img: null, url: null };
-let links: Link[] = [];
+
+let verantwortlich: {
+  first_name: string;
+  last_name: string;
+  nickname: string | null;
+  email: string | null;
+  photo: string | null;
+} | null = null;
 
 try {
-  const [sportVereint, settings, linkItems] = await Promise.all([
-    client.request(readSingleton('sport_vereint', { fields: ['text'] })),
-    client.request(readSingleton('Einstellungen', {
-      fields: ['logo_sportvereint', 'logo_sportvereint_url'],
-    })),
-    client.request(readItems('sport_vereint_links', {
-      fields: [
-        'id', 'titel', 'beschreibung', 'url',
-        { datei: ['id', 'filename_download', 'type', 'filesize'] },
-      ],
-      filter: { status: { _eq: 'published' } },
-      sort: ['sort'],
-    })),
+  const [sportVereint, settings] = await Promise.all([
+    client.request(
+      readSingleton("sport_vereint", {
+        fields: [
+          "text",
+          "bild_hero",
+          {
+            verantwortlich: [
+              "first_name",
+              "last_name",
+              "nickname",
+              "email",
+              "photo",
+            ],
+          },
+        ],
+      }),
+    ),
+    client.request(
+      readSingleton("Einstellungen", {
+        fields: ["logo_sportvereint", "logo_sportvereint_url"],
+      }),
+    ),
   ]);
   text = sportVereint.text;
-  logo = { img: settings.logo_sportvereint, url: settings.logo_sportvereint_url };
-  links = linkItems as Link[];
+  heroBild = sportVereint.bild_hero;
+  verantwortlich = sportVereint.verantwortlich;
+  logo = {
+    img: settings.logo_sportvereint,
+    url: settings.logo_sportvereint_url,
+  };
 } catch (error) {
-  console.error('Sport verein-t: Daten konnten nicht geladen werden', error);
+  console.error("Sport verein-t: Daten konnten nicht geladen werden", error);
 }
 
+const heroUrl = assetUrl(heroBild);
 const logoUrl = assetUrl(logo.img);
+
+// Same function the build uses to copy the files, so every linked document exists
+const links = await getSportVereintLinks();
 
 const categories = [
   {
-    name: 'Dokumente',
-    files: links.filter((l) => l.datei).map((l) => ({ name: l.titel, file: l.datei })),
+    name: "Dokumente",
+    files: links
+      .filter((l) => l.datei)
+      .map((l) => ({ name: l.titel, file: l.datei })),
   },
   {
-    name: 'Weiterführende Links',
-    files: links.filter((l) => !l.datei && l.url).map((l) => ({ name: l.titel, url: l.url })),
+    name: "Weiterführende Links",
+    files: links
+      .filter((l) => !l.datei && l.url)
+      .map((l) => ({ name: l.titel, url: l.url })),
   },
 ];
 ---
 
 <Base title="Sport verein-t">
-  <PageHeader title="Sport verein-t" />
+  {heroUrl && <PageHero slot="hero" title="Sport verein-t" image={heroUrl} />}
+  {!heroUrl && <PageHeader title="Sport verein-t" />}
 
-  {(text || logoUrl) && (
+  {(text || logoUrl || verantwortlich) && (
     <section class="label">
       {text && <div class="label__text prose" set:html={text} />}
-      {logoUrl && (
-        <div class="label__logo">
-          {logo.url ? (
-            <a href={logo.url} target="_blank" rel="noopener noreferrer">
-              <Image src={logoUrl} alt="Qualitätslabel Sport verein-t" inferSize loading="lazy" />
-            </a>
-          ) : (
-            <Image src={logoUrl} alt="Qualitätslabel Sport verein-t" inferSize loading="lazy" />
-          )}
-        </div>
-      )}
+
+      <aside class="label__side">
+        {logoUrl && (
+          <div class="label__logo">
+            {logo.url ? (
+              <a href={logo.url} target="_blank" rel="noopener noreferrer">
+                <Image
+                  src={logoUrl}
+                  alt="Qualitätslabel Sport verein-t"
+                  inferSize
+                  loading="lazy"
+                />
+              </a>
+            ) : (
+              <Image
+                src={logoUrl}
+                alt="Qualitätslabel Sport verein-t"
+                inferSize
+                loading="lazy"
+              />
+            )}
+          </div>
+        )}
+
+        {verantwortlich && (
+          <div class="label__person">
+            <h2 class="label__person-title">Verantwortliche Person</h2>
+            <PersonCard
+              name={`${verantwortlich.first_name} ${verantwortlich.last_name}`}
+              nickname={verantwortlich.nickname ?? undefined}
+              email={verantwortlich.email ?? undefined}
+              photo={assetUrl(verantwortlich.photo)}
+            />
+          </div>
+        )}
+      </aside>
     </section>
   )}
 
@@ -82,32 +132,37 @@ const categories = [
   .label {
     display: grid;
     grid-template-columns: 2fr 1fr;
-    gap: var(--spacing-md);
+    gap: var(--spacing-lg);
     align-items: start;
     margin-bottom: var(--spacing-md);
   }
 
-  .label__logo {
-    position: sticky;
-    top: var(--spacing-md);
+  .label__side {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-md);
   }
 
   .label__logo img {
+    display: block;
     width: 100%;
     max-width: 20rem;
     height: auto;
     margin-inline: auto;
-    display: block;
+  }
+
+  .label__person {
+    text-align: center;
+  }
+
+  .label__person-title {
+    font-size: 1.1rem;
+    margin: 0 0 var(--spacing-sm);
   }
 
   @media (max-width: 640px) {
     .label {
       grid-template-columns: 1fr;
-    }
-
-    .label__logo {
-      position: static;
-      order: -1;
     }
 
     .label__logo img {

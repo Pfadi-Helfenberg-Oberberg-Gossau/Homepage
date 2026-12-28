@@ -1,13 +1,14 @@
 // Downloadable documents.
 //
 // Files live in Directus, but the website never links there. Every document
-// is served from /dateien/<id>/<filename>, see src/pages/dateien/[id]/[name].ts:
+// is served from /files/<id>/<filename>, see src/pages/files/[id]/[name].ts:
 //   dev:   that endpoint fetches the file live from Directus on each request
 //   build: Astro calls it once per file and writes the result into dist/,
 //          so in production Cloudflare serves the file and Directus can be down.
 //
-// Pages and the endpoint both get their documents from the functions below,
-// so every linked file is guaranteed to be built.
+// IMPORTANT: only files returned by getAllDownloadFiles() are built. A page that
+// links documents from a new collection needs its own function here, and that
+// function has to be added to getAllDownloadFiles(). Otherwise the link is dead.
 import client, { directusError, readSingletonSafe } from './directus';
 import { readItems } from '@directus/sdk';
 
@@ -22,6 +23,14 @@ export type DownloadFile = {
 export type DownloadCategory = {
   name: string;
   files: { name: string; sort: number; file: DownloadFile }[];
+};
+
+/** Entry of sport_vereint_links: either a document (datei) or a link (url) */
+export type SportVereintLink = {
+  id: number;
+  titel: string;
+  datei: DownloadFile | null;
+  url: string | null;
 };
 
 const FILE_FIELDS = ['id', 'title', 'filename_download', 'type', 'filesize'];
@@ -85,19 +94,35 @@ export async function getAltpfadivereinDokumente(): Promise<DownloadCategory[]> 
   }];
 }
 
+/** Published documents and links of the Sport verein-t page */
+export async function getSportVereintLinks(): Promise<SportVereintLink[]> {
+  try {
+    return (await client.request(
+      readItems('sport_vereint_links' as any, {
+        filter: { status: { _eq: 'published' } },
+        fields: ['id', 'titel', 'url', ...FILE_FIELDS.map((f) => `datei.${f}`)],
+        sort: ['sort'],
+      } as any),
+    )) as unknown as SportVereintLink[];
+  } catch (err) {
+    console.warn(`[directus] sport_vereint_links: ${directusError(err)}`);
+    return [];
+  }
+}
+
 /** Every document linked anywhere on the site, without duplicates */
 export async function getAllDownloadFiles(): Promise<DownloadFile[]> {
-  const categories = (
-    await Promise.all([
-      getDownloadCategories('download_categories'),
-      getDownloadCategories('pfadiheim_download_categories'),
-      getAltpfadivereinDokumente(),
-    ])
-  ).flat();
+  const [downloads, pfadiheim, altpfadi, sportVereint] = await Promise.all([
+    getDownloadCategories('download_categories'),
+    getDownloadCategories('pfadiheim_download_categories'),
+    getAltpfadivereinDokumente(),
+    getSportVereintLinks(),
+  ]);
 
-  const byId = new Map<string, DownloadFile>();
-  for (const category of categories) {
-    for (const entry of category.files) byId.set(entry.file.id, entry.file);
-  }
-  return [...byId.values()];
+  const files = [
+    ...[...downloads, ...pfadiheim, ...altpfadi].flatMap((c) => c.files.map((f) => f.file)),
+    ...sportVereint.map((l) => l.datei).filter((f): f is DownloadFile => Boolean(f)),
+  ];
+
+  return [...new Map(files.map((f) => [f.id, f])).values()];
 }

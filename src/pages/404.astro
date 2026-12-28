@@ -1,0 +1,14 @@
+---
+// Cloudflare Pages serves this page with status 404 for every unknown URL.
+// Without it, Cloudflare answers unknown URLs with the homepage and status 200.
+import Base from '@/layouts/Base.astro';
+import PageHeader from '@/components/PageHeader.astro';
+---
+
+<Base title="Seite nicht gefunden">
+  <PageHeader
+    title="Seite nicht gefunden"
+    subtitle="Diese Seite oder Datei gibt es nicht oder nicht mehr."
+  />
+  <p><a href="/">Zur Startseite</a></p>
+</Base>
